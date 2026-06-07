@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>多条件查询订单信息</title>
+<style>
+body {
+    font-family: 'Segoe UI', '微软雅黑', Arial, sans-serif;
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 20px;
+    line-height: 1.6;
+    background: #fff;
+    color: #1a1a1a;
+}
+h1, h2, h3, h4 {
+    margin-top: 28px;
+    margin-bottom: 12px;
+}
+h1 { font-size: 28px; border-bottom: 2px solid #333; padding-bottom: 8px; }
+h2 { font-size: 22px; border-left: 4px solid #2c7da0; padding-left: 12px; background: #f5f9fc; }
+h3 { font-size: 18px; color: #2c7da0; margin-top: 20px; }
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+    font-size: 14px;
+}
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px 12px;
+    text-align: left;
+    vertical-align: top;
+}
+th {
+    background-color: #eef4f8;
+    font-weight: 600;
+}
+code, pre {
+    background-color: #f4f4f4;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+}
+code {
+    padding: 2px 5px;
+}
+pre {
+    padding: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+ul, ol {
+    margin: 8px 0 16px 20px;
+}
+hr {
+    margin: 30px 0;
+}
+</style>
+</head>
+<body>
+
+<h1>多条件查询订单信息</h1>
+<strong>接口地址</strong>：<code>POST /cpay/cpay/query_order_list</code><br>
+<strong>请求方式</strong>：POST<br>
+<strong>数据格式</strong>：JSON<br>
+<strong>签名算法</strong>：HMAC-SHA256<br>
+
+<hr>
+
+<h2>目录</h2>
+<ol>
+<li>通用请求与响应结构</li>
+<li>签名算法说明 + Java示例</li>
+<li>枚举值定义（刷卡支付相关）</li>
+<li>多条件查询订单信息接口</li>
+<li>公共状态码</li>
+</ol>
+
+<hr>
+
+<h2>1. 通用请求与响应结构</h2>
+
+<h3>1.1 通用请求外层字段</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>authen_info.a.authen_type</code></td><td>是</td><td>Integer</td><td>认证类型，固定为 1（HMAC-SHA256）</td></tr>
+<tr><td><code>authen_info.a.authen_code</code></td><td>是</td><td>String(64)</td><td>HMAC-SHA256 签名串（大写十六进制）</td></tr>
+<tr><td><code>request_content</code></td><td>是</td><td>Object</td><td>业务请求参数，<strong>仅对此节点内的所有字段进行签名</strong></td></tr>
+</tbody>
+</table>
+
+<h3>1.2 通用响应外层字段</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>authen_info.a.authen_type</code></td><td>是</td><td>Integer</td><td>固定为 1</td></tr>
+<tr><td><code>authen_info.a.authen_code</code></td><td>是</td><td>String(64)</td><td>响应签名串（大写），需用相同密钥验签</td></tr>
+<tr><td><code>response_content.status</code></td><td>是</td><td>Integer</td><td>公共状态码（0=成功，3=未知，101=签名错误，102=单号重复，103=系统繁忙，104=业务失败）</td></tr>
+<tr><td><code>response_content.description</code></td><td>是</td><td>String(255)</td><td>状态文字描述</td></tr>
+<tr><td><code>response_content.log_id</code></td><td>是</td><td>Long</td><td>日志追踪ID</td></tr>
+<tr><td><code>response_content.internal_status</code></td><td>是</td><td>Integer</td><td>内部业务子状态码（调试用）</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2>2. 签名算法说明 + Java示例</h2>
+
+<h3>2.1 签名规则</h3>
+<ol>
+<li>只对 <code>request_content</code> 节点做签名，不包含 <code>authen_info</code>。</li>
+<li>将 <code>request_content</code> 序列化为<strong>无空格、无换行</strong>的紧凑JSON字符串。</li>
+<li>密钥使用平台分配的 <code>API_SECRET</code>。</li>
+<li>加密算法：<code>HMAC-SHA256</code>。</li>
+<li>输出结果：<strong>大写十六进制字符串</strong>。</li>
+<li>最终签名放入：<code>authen_info.a.authen_code</code>。</li>
+</ol>
+
+<h3>2.2 Java签名工具类</h3>
+<pre><code>import com.fasterxml.jackson.databind.ObjectMapper;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+public class PaySignUtil {
+    private static final String API_SECRET = "你的平台密钥";
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    public static String createSign(Object requestContent) throws Exception {
+        String json = OBJECT_MAPPER.writeValueAsString(requestContent);
+        Mac mac = Mac.getInstance("HmacSHA256");
+        SecretKeySpec keySpec = new SecretKeySpec(API_SECRET.getBytes(), "HmacSHA256");
+        mac.init(keySpec);
+        byte[] digest = mac.doFinal(json.getBytes());
+        return bytesToHex(digest).toUpperCase();
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) sb.append("0");
+            sb.append(hex);
+        }
+        return sb.toString();
+    }
+}</code></pre>
+
+<h3>2.3 完整请求报文组装示例</h3>
+<pre><code>Map&lt;String, Object&gt; requestContent = new HashMap&lt;&gt;();
+// ... 填充业务字段
+String sign = PaySignUtil.createSign(requestContent);
+Map&lt;String, Object&gt; aMap = new HashMap&lt;&gt;();
+aMap.put("authen_type", 1);
+aMap.put("authen_code", sign);
+Map&lt;String, Object&gt; authenInfo = new HashMap&lt;&gt;();
+authenInfo.put("a", aMap);
+Map&lt;String, Object&gt; fullReq = new HashMap&lt;&gt;();
+fullReq.put("authen_info", authenInfo);
+fullReq.put("request_content", requestContent);</code></pre>
+
+<hr>
+
+<h2>3. 枚举值定义</h2>
+
+<h3>3.1 支付平台 <code>sub_pay_platform</code></h3>
+<table><thead><tr><th>枚举值</th><th>说明</th></tr></thead><tbody><tr><td>100</td><td>微信支付</td></tr><tr><td>200</td><td>支付宝</td></tr></tbody></table>
+
+<h3>3.2 交易类型 <code>trade_type</code>（刷卡支付）</h3>
+<table><thead><tr><th>枚举值</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td>刷卡支付（微信付款码 / 支付宝条码）</td></tr><tr><td>9</td><td>微信小程序/微信公众号</td></tr></tbody></table>
+
+<hr>
+
+<h2>4. 多条件查询订单信息接口</h2>
+<p><strong>接口地址</strong>：<code>POST /cpay/cpay/query_order_list</code><br>
+
+<h3>4.1 请求参数详细说明</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>request_content.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串</td></tr>
+<tr><td><code>request_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>商户订单号</td></tr>
+<tr><td><code>request_content.order_type</code></td><td>否</td><td>Integer</td><td>1=支付订单，2=退款订单，3=所有订单</td></tr>
+<tr><td><code>request_content.pay_mch_key.out_sub_mch_id</code></td><td>是</td><td>String(32)</td><td>商户号</td></tr>
+<tr><td><code>request_content.pay_mch_key.pay_platform</code></td><td>是</td><td>Integer</td><td>1=微信，2=支付宝</td></tr>
+</tbody>
+</table>
+
+<h3>4.2 请求示例</h3>
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_code": "56F27DBE81C21AB7180E621226A24F0DE626D8E0B6ED0F5E33992FB23085FD23",
+            "authen_type": 1
+        }
+    },
+    "request_content": {
+        "end_time": 1778688000,
+        "nonce_str": "nonce_1778679322946",
+        "order_type": 3,
+        "out_sub_mch_id": "1651399467",
+        "page_num": 1,
+        "page_size": 10,
+        "start_time": 1774972800
+    }
+}</code></pre>
+
+
+
+<h3>4.3 响应参数详细说明</h3>
+<p>刷卡支付是<strong>异步操作</strong>，接口返回 <code>status=0</code> 仅代表受理成功，支付结果需通过查询订单接口或轮询获取。响应中的订单状态字段直接反映支付结果。</p>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>response_content.status</code></td><td>是</td><td>Integer</td><td>0=受理成功，其他值见第8章</td></tr>
+<tr><td><code>response_content.micro_pay.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>商户订单号</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.total_fee</code></td><td>是</td><td>Integer</td><td>订单金额（分）</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.fee_type</code></td><td>是</td><td>String(3)</td><td>货币类型 CNY</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.trade_type</code></td><td>是</td><td>Integer</td><td>交易类型，刷卡支付为1</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.wxpay_order_content_ext.current_trade_state</code></td><td>否*</td><td>Integer</td><td>微信订单状态：见3.4</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.alipay_order_content_ext.current_trade_state</code></td><td>否*</td><td>Integer</td><td>支付宝订单状态：见3.5</td></tr>
+</tbody>
+</table>
+
+<h3>4.4 响应示例</h3>
+<pre><code>{
+    "code": 0,
+    "msg": "",
+    "data": {
+        "authen_info": {
+            "a": {
+                "authen_type": 1,
+                "authen_code": "3B45DD0185F3D6E14CBE66ADAA98C8528910C6AC7A74A4AA81EF343AA64C445C"
+            }
+        },
+        "response_content": {
+            "status": 0,
+            "description": "成功",
+            "log_id": 1778679913689,
+            "internal_status": 0,
+            "query_order_list": {
+                "nonce_str": "nonce_2026051321451360289301450",
+                "order_details": [
+                    {
+                        "order": {
+                            "attach": "",
+                            "body": "body",
+                            "cash_fee": 1,
+                            "cash_fee_type": "CNY",
+                            "create_time": 1777604523,
+                            "detail": "detail",
+                            "device_id": "",
+                            "discount_fee": 0,
+                            "fee_type": "CNY",
+                            "last_update_time": 1777604523,
+                            "out_sub_mch_id": "1651399467",
+                            "out_trade_no": "ORD1777604506438",
+                            "poundage": 0,
+                            "remark": "",
+                            "settlement_total_fee": 1,
+                            "sub_pay_platform": 100,
+                            "time_end": 1777604682,
+                            "total_fee": 1,
+                            "trade_type": 9,
+                            "transaction_id": "4200003091202605015641801642"
+                        }
+                    },
+                    {
+                        "refund_order": {
+                            "create_time": 1777556164,
+                            "device_id": "",
+                            "last_update_time": 1777556164,
+                            "out_refund_no": "REF1777556132678",
+                            "out_sub_mch_id": "1651399467",
+                            "out_trade_no": "ORD1777555889871",
+                            "pay_last_update_time": 1777556089,
+                            "poundage": 0,
+                            "refund_fee": 1,
+                            "refund_fee_type": "CNY",
+                            "refund_reason": "退款测试",
+                            "refund_start_processing_time": 1777556164,
+                            "refund_time": 1777556164,
+                            "sub_pay_platform": 100,
+                            "total_fee": 1,
+                            "trade_type": 9
+                        }
+                    },
+                    {
+                        "order": {
+                            "attach": "",
+                            "body": "body",
+                            "cash_fee": 1,
+                            "cash_fee_type": "CNY",
+                            "create_time": 1777555906,
+                            "detail": "detail",
+                            "device_id": "",
+                            "discount_fee": 0,
+                            "fee_type": "CNY",
+                            "last_update_time": 1777556164,
+                            "out_sub_mch_id": "1651399467",
+                            "out_trade_no": "ORD1777555889871",
+                            "poundage": 0,
+                            "remark": "",
+                            "settlement_total_fee": 1,
+                            "sub_pay_platform": 100,
+                            "time_end": 1777556089,
+                            "total_fee": 1,
+                            "trade_type": 9,
+                            "transaction_id": "4200003075202604302596343016"
+                        }
+                    },
+                    {
+                        "refund_order": {
+                            "create_time": 1777514635,
+                            "device_id": "",
+                            "last_update_time": 1777514635,
+                            "out_refund_no": "REF1777514535517",
+                            "out_sub_mch_id": "1651399467",
+                            "out_trade_no": "ORD1777476978182",
+                            "pay_last_update_time": 1777478477,
+                            "poundage": 0,
+                            "refund_fee": 1,
+                            "refund_fee_type": "CNY",
+                            "refund_reason": "退款测试",
+                            "refund_start_processing_time": 1777514635,
+                            "refund_time": 1777514635,
+                            "sub_pay_platform": 100,
+                            "total_fee": 1,
+                            "trade_type": 9
+                        }
+                    },
+                    {
+                        "order": {
+                            "attach": "",
+                            "body": "body",
+                            "cash_fee": 1,
+                            "cash_fee_type": "CNY",
+                            "create_time": 1777476998,
+                            "detail": "detail",
+                            "device_id": "",
+                            "discount_fee": 0,
+                            "fee_type": "CNY",
+                            "last_update_time": 1777514635,
+                            "out_sub_mch_id": "1651399467",
+                            "out_trade_no": "ORD1777476978182",
+                            "poundage": 0,
+                            "remark": "",
+                            "settlement_total_fee": 1,
+                            "sub_pay_platform": 100,
+                            "time_end": 1777478477,
+                            "total_fee": 1,
+                            "trade_type": 9,
+                            "transaction_id": "4200003057202604299177627908"
+                        }
+                    }
+                ],
+                "total_count": 5
+            }
+        }
+    }
+}</code></pre>
+
+
+
+<hr>
+
+<h2>5. 公共状态码（<code>status</code>）</h2>
+<table>
+<thead><tr><th>状态码</th><th>说明</th><th>处理建议</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>成功</td><td>正常处理</td></tr>
+<tr><td>3</td><td>未知异常</td><td>稍后重试</td></tr>
+<tr><td>101</td><td>签名认证错误</td><td>检查密钥、JSON紧凑格式、签名节点</td></tr>
+<tr><td>102</td><td>单号重复</td><td>更换订单号/退款单号重试</td></tr>
+<tr><td>103</td><td>系统繁忙</td><td>间隔3秒后重试或主动查询</td></tr>
+<tr><td>104</td><td>业务逻辑失败</td><td>-</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>
