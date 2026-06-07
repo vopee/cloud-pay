@@ -40,17 +40,11 @@
 
 主要接口列表
 
-接口功能	         路径	                        说明
-刷卡支付	        /cpay/cpay/micro_pay	        微信付款码 / 支付宝条码支付
-小程序/公众号支付	/cpay/official_account_pay	获取 prepay_id 唤起支付
-订单查询	        /cpay/cpay/query_order	        根据商户订单号查询详情
-申请退款	        /cpay/cpay/refund	        支持部分退款，原路返回
-退款查询	        /cpay/cpay/query_refund_order	根据退款单号查询退款状态
-多条件订单列表	/cpay/cpay/query_order_list	分页查询支付单+退款单混合列表
+![主要接口列表](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/2a4c6ae4-177a-46c5-9ebc-387631990374.png)
 
 #### 接口文档
 
 1.  小程序API文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%B0%8F%E7%A8%8B%E5%BA%8FAPI%E6%96%87%E6%A1%A3.html)
-2.  微信公众号/支付宝第三方应用API文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7%E6%94%AF%E4%BB%98%E5%AE%9D%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%94%E7%94%A8API%E6%96%87%E6%A1%A3.html)
+2.  微信公众号/支付宝第三方应用API文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7/%E6%94%AF%E4%BB%98%E5%AE%9D%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%94%E7%94%A8API%E6%96%87%E6%A1%A3.html)
 3.  刷卡支付接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%88%B7%E5%8D%A1%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
 4.  多条件查询接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%A4%9A%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
