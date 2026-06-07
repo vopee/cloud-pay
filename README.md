@@ -47,6 +47,17 @@
 3.  刷卡支付接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%88%B7%E5%8D%A1%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
 4.  多条件查询接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%A4%9A%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
 
+#### 对账平台
+
+![原图](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/3c537c6f-366e-4c4b-b176-8b86879c0417.png)
+![原图](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/988fd693-7ca9-4e5c-a43f-df650461fd02.png)
+![原图](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/c1465c01-ab0e-47ec-af55-79ad7e913c5a.png)
+
+#### 其他功能
+
+支持拓展私域会员小程序：支付即会员、支付即营销、支付即服务
+支持拓展私域会员小程序：支付即会员、支付即营销、支付即服务
+支持拓展私域会员小程序：支付即会员、支付即营销、支付即服务
 
 #### 联系我们
 
