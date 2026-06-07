@@ -38,8 +38,6 @@
 
 所有接口均使用 POST 方法，Content-Type 为 application/json，需要携带 authen_info 签名头。
 
-主要接口列表
-
 ![主要接口列表](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/2a4c6ae4-177a-46c5-9ebc-387631990374.png)
 
 #### 接口文档
@@ -48,3 +46,8 @@
 2.  微信公众号/支付宝第三方应用API文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7/%E6%94%AF%E4%BB%98%E5%AE%9D%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%94%E7%94%A8API%E6%96%87%E6%A1%A3.html)
 3.  刷卡支付接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%88%B7%E5%8D%A1%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
 4.  多条件查询接口对接文档 [查看](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%A4%9A%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
+
+
+#### 联系我们
+
+![联系我们](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/1e43c0d1-2669-4510-a07a-c9b3cfa0afe3.jpg)
