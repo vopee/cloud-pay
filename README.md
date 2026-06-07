@@ -50,7 +50,7 @@
 
 #### 接口文档
 
-1.  小程序API文档 [https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%B0%8F%E7%A8%8B%E5%BA%8FAPI%E6%96%87%E6%A1%A3.html](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%B0%8F%E7%A8%8B%E5%BA%8FAPI%E6%96%87%E6%A1%A3.html)
+1.  小程序API文档 [https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%B0%8F%E7%A8%8B%E5%BA%8FAPI%E6%96%87%E6%A1%A3.html](查看)
 2.  微信公众号/支付宝第三方应用API文档 [https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7/%E6%94%AF%E4%BB%98%E5%AE%9D%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%94%E7%94%A8API%E6%96%87%E6%A1%A3.html](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%BE%AE%E4%BF%A1%E5%85%AC%E4%BC%97%E5%8F%B7/%E6%94%AF%E4%BB%98%E5%AE%9D%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%94%E7%94%A8API%E6%96%87%E6%A1%A3.html)
 3.  刷卡支付接口对接文档 [https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%88%B7%E5%8D%A1%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%88%B7%E5%8D%A1%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
 4.  多条件查询接口对接文档 [https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%A4%9A%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html](https://gitee.com/freedomdouble/cloud-pay/blob/master/%E5%A4%9A%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E6%8E%A5%E5%8F%A3%E5%AF%B9%E6%8E%A5%E6%96%87%E6%A1%A3.html)
