@@ -48,11 +48,9 @@
 退款查询	        /cpay/cpay/query_refund_order	根据退款单号查询退款状态
 多条件订单列表	/cpay/cpay/query_order_list	分页查询支付单+退款单混合列表
 
-#### 特技
+#### 接口文档
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+1.  小程序API文档 [https://gitee.com/help](https://gitee.com/help)
+2.  微信公众号/支付宝第三方应用API文档 [https://gitee.com/help](https://gitee.com/help)
+3.  刷卡支付接口对接文档 [https://gitee.com/help](https://gitee.com/help)
+4.  多条件查询接口对接文档 [https://gitee.com/help](https://gitee.com/help)
