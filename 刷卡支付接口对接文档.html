@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>刷卡支付接口对接文档（微信付款码 + 支付宝条码）</title>
+<style>
+body {
+    font-family: 'Segoe UI', '微软雅黑', Arial, sans-serif;
+    max-width: 1200px;
+    margin: 40px auto;
+    padding: 20px;
+    line-height: 1.6;
+    background: #fff;
+    color: #1a1a1a;
+}
+h1, h2, h3, h4 {
+    margin-top: 28px;
+    margin-bottom: 12px;
+}
+h1 { font-size: 28px; border-bottom: 2px solid #333; padding-bottom: 8px; }
+h2 { font-size: 22px; border-left: 4px solid #2c7da0; padding-left: 12px; background: #f5f9fc; }
+h3 { font-size: 18px; color: #2c7da0; margin-top: 20px; }
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+    font-size: 14px;
+}
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px 12px;
+    text-align: left;
+    vertical-align: top;
+}
+th {
+    background-color: #eef4f8;
+    font-weight: 600;
+}
+code, pre {
+    background-color: #f4f4f4;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+}
+code {
+    padding: 2px 5px;
+}
+pre {
+    padding: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+ul, ol {
+    margin: 8px 0 16px 20px;
+}
+hr {
+    margin: 30px 0;
+}
+</style>
+</head>
+<body>
+
+<h1>刷卡支付接口对接文档</h1>
+<p><strong>适用场景</strong>：微信付款码支付、支付宝条码支付（顾客出示付款码，商户扫码扣款）<br>
+<strong>接口地址</strong>：<code>POST /cpay/cpay/micro_pay</code><br>
+<strong>请求方式</strong>：POST<br>
+<strong>数据格式</strong>：JSON<br>
+<strong>签名算法</strong>：HMAC-SHA256<br>
+<strong>金额单位</strong>：统一为分，禁止小数</p>
+
+<hr>
+
+<h2>目录</h2>
+<ol>
+<li>通用请求与响应结构</li>
+<li>签名算法说明 + Java示例</li>
+<li>枚举值定义（刷卡支付相关）</li>
+<li>刷卡支付接口（微信+支付宝）</li>
+<li>订单查询接口（刷卡支付后查询）</li>
+<li>申请退款接口</li>
+<li>退款查询接口</li>
+<li>公共状态码与处理建议</li>
+</ol>
+
+<hr>
+
+<h2>1. 通用请求与响应结构</h2>
+
+<h3>1.1 通用请求外层字段</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>authen_info.a.authen_type</code></td><td>是</td><td>Integer</td><td>认证类型，固定为 1（HMAC-SHA256）</td></tr>
+<tr><td><code>authen_info.a.authen_code</code></td><td>是</td><td>String(64)</td><td>HMAC-SHA256 签名串（大写十六进制）</td></tr>
+<tr><td><code>request_content</code></td><td>是</td><td>Object</td><td>业务请求参数，<strong>仅对此节点内的所有字段进行签名</strong></td></tr>
+</tbody>
+</table>
+
+<h3>1.2 通用响应外层字段</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>authen_info.a.authen_type</code></td><td>是</td><td>Integer</td><td>固定为 1</td></tr>
+<tr><td><code>authen_info.a.authen_code</code></td><td>是</td><td>String(64)</td><td>响应签名串（大写），需用相同密钥验签</td></tr>
+<tr><td><code>response_content.status</code></td><td>是</td><td>Integer</td><td>公共状态码（0=成功，3=未知，101=签名错误，102=单号重复，103=系统繁忙，104=业务失败）</td></tr>
+<tr><td><code>response_content.description</code></td><td>是</td><td>String(255)</td><td>状态文字描述</td></tr>
+<tr><td><code>response_content.log_id</code></td><td>是</td><td>Long</td><td>日志追踪ID</td></tr>
+<tr><td><code>response_content.internal_status</code></td><td>是</td><td>Integer</td><td>内部业务子状态码（调试用）</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2>2. 签名算法说明 + Java示例</h2>
+
+<h3>2.1 签名规则</h3>
+<ol>
+<li>只对 <code>request_content</code> 节点做签名，不包含 <code>authen_info</code>。</li>
+<li>将 <code>request_content</code> 序列化为<strong>无空格、无换行</strong>的紧凑JSON字符串。</li>
+<li>密钥使用平台分配的 <code>API_SECRET</code>。</li>
+<li>加密算法：<code>HMAC-SHA256</code>。</li>
+<li>输出结果：<strong>大写十六进制字符串</strong>。</li>
+<li>最终签名放入：<code>authen_info.a.authen_code</code>。</li>
+</ol>
+
+<h3>2.2 Java签名工具类</h3>
+<pre><code>import com.fasterxml.jackson.databind.ObjectMapper;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+public class PaySignUtil {
+    private static final String API_SECRET = "你的平台密钥";
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    public static String createSign(Object requestContent) throws Exception {
+        String json = OBJECT_MAPPER.writeValueAsString(requestContent);
+        Mac mac = Mac.getInstance("HmacSHA256");
+        SecretKeySpec keySpec = new SecretKeySpec(API_SECRET.getBytes(), "HmacSHA256");
+        mac.init(keySpec);
+        byte[] digest = mac.doFinal(json.getBytes());
+        return bytesToHex(digest).toUpperCase();
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : bytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) sb.append("0");
+            sb.append(hex);
+        }
+        return sb.toString();
+    }
+}</code></pre>
+
+<h3>2.3 完整请求报文组装示例</h3>
+<pre><code>Map&lt;String, Object&gt; requestContent = new HashMap&lt;&gt;();
+// ... 填充业务字段
+String sign = PaySignUtil.createSign(requestContent);
+Map&lt;String, Object&gt; aMap = new HashMap&lt;&gt;();
+aMap.put("authen_type", 1);
+aMap.put("authen_code", sign);
+Map&lt;String, Object&gt; authenInfo = new HashMap&lt;&gt;();
+authenInfo.put("a", aMap);
+Map&lt;String, Object&gt; fullReq = new HashMap&lt;&gt;();
+fullReq.put("authen_info", authenInfo);
+fullReq.put("request_content", requestContent);</code></pre>
+
+<hr>
+
+<h2>3. 枚举值定义（刷卡支付相关）</h2>
+
+<h3>3.1 支付平台 <code>pay_platform</code></h3>
+<table><thead><tr><th>枚举值</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td>微信支付</td></tr><tr><td>2</td><td>支付宝</td></tr></tbody></table>
+
+<h3>3.2 交易类型 <code>trade_type</code>（刷卡支付）</h3>
+<table><thead><tr><th>枚举值</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td>刷卡支付（微信付款码 / 支付宝条码）</td></tr></tbody></table>
+
+<h3>3.3 微信订单状态 <code>wxpay_order_content_ext.current_trade_state</code>（刷卡支付）</h3>
+<table>
+<thead><tr><th>枚举值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>订单初始态</td></tr>
+<tr><td>2</td><td><strong>刷卡支付成功</strong>（微信支付成功时为此值）</td></tr>
+<tr><td>4</td><td>已转入退款</td></tr>
+<tr><td>5</td><td>刷卡支付，顾客停止支付</td></tr>
+<tr><td>6</td><td><strong>刷卡支付，用户支付中</strong></td></tr>
+<tr><td>7</td><td>刷卡支付，已撤单</td></tr>
+<tr><td>10</td><td>刷卡支付，支付错误</td></tr>
+<tr><td>11</td><td>作废状态（本地有单，第三方无单）</td></tr>
+</tbody>
+</table>
+
+<h3>3.4 支付宝订单状态 <code>alipay_order_content_ext.trade_status</code>（条码支付）</h3>
+<table>
+<thead><tr><th>枚举值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>订单初始态</td></tr>
+<tr><td>2</td><td><strong>成功</strong>（支付宝支付成功）</td></tr>
+<tr><td>4</td><td>已退款</td></tr>
+<tr><td>5</td><td>已关闭</td></tr>
+<tr><td>6</td><td><strong>等待用户支付</strong></td></tr>
+<tr><td>7</td><td>订单不存在</td></tr>
+</tbody>
+</table>
+
+<h3>3.5 微信退款单状态 <code>wx_pay_refund_order_state</code></h3>
+<table>
+<thead><tr><th>枚举值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>退款单初始态</td></tr>
+<tr><td>2</td><td>退款成功</td></tr>
+<tr><td>3</td><td>退款失败</td></tr>
+<tr><td>4</td><td>退款处理中</td></tr>
+<tr><td>5</td><td>转入代发，需人工干预</td></tr>
+<tr><td>6</td><td>作废退款单</td></tr>
+</tbody>
+</table>
+
+<h3>3.6 支付宝退款单状态 <code>alipay_refund_order_state</code></h3>
+<table>
+<thead><tr><th>枚举值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>退款单初始态</td></tr>
+<tr><td>2</td><td>退款成功</td></tr>
+<tr><td>3</td><td>退款失败</td></tr>
+<tr><td>4</td><td>退款处理中</td></tr>
+<tr><td>5</td><td>订单不存在</td></tr>
+</tbody>
+</table>
+
+<hr>
+
+<h2>4. 刷卡支付接口（微信付款码 + 支付宝条码）</h2>
+<p><strong>接口地址</strong>：<code>POST /cpay/cpay/micro_pay</code><br>
+<strong>说明</strong>：通过 <code>author_code</code> 字段传入付款码，云支付系统自动识别是微信还是支付宝，无需额外指定。</p>
+
+<h3>4.1 请求参数详细说明</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>request_content.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串，防重放，5分钟内不可重复</td></tr>
+<tr><td><code>request_content.trade_type</code></td><td>是</td><td>Integer</td><td>固定为 1（刷卡支付）</td></tr>
+<tr><td><code>request_content.order_client.device_id</code></td><td>否</td><td>String(64)</td><td>商户自定义终端设备号</td></tr>
+<tr><td><code>request_content.order_client.machine_no</code></td><td>否</td><td>String(32)</td><td>收银终端唯一码</td></tr>
+<tr><td><code>request_content.order_client.sdk_version</code></td><td>否</td><td>String(10)</td><td>SDK版本号；固定为 1.0</td></tr>
+<tr><td><code>request_content.order_client.sn_code</code></td><td>否</td><td>String(127)</td><td>设备SN码</td></tr>
+<tr><td><code>request_content.order_client.spbill_create_ip</code></td><td>是</td><td>String(16)</td><td>调用接口的机器IP</td></tr>
+<tr><td><code>request_content.order_client.staff_id</code></td><td>否</td><td>String(64)</td><td>店员ID</td></tr>
+<tr><td><code>request_content.order_client.terminal_type</code></td><td>是</td><td>Integer</td><td>终端类型：1=Windows，2=Android，3=iOS，4=Linux</td></tr>
+<tr><td><code>request_content.pay_mch_key.pay_platform</code></td><td>是</td><td>Integer</td><td>支付平台：1=微信支付，2=支付宝（根据付款码自动识别，此字段可填1或2）</td></tr>
+<tr><td><code>request_content.pay_mch_key.out_mch_id</code></td><td>是</td><td>String(32)</td><td>商户对外账号（云支付分配）</td></tr>
+<tr><td><code>request_content.pay_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>商户订单号，必须以云支付订单前缀开头</td></tr>
+<tr><td><code>request_content.pay_content.author_code</code></td><td>是</td><td>String(128)</td><td>刷卡支付授权码（微信付款码或支付宝条码），云支付根据编码规则自动识别支付类型</td></tr>
+<tr><td><code>request_content.pay_content.total_fee</code></td><td>是</td><td>Integer</td><td>支付金额，单位：分</td></tr>
+<tr><td><code>request_content.pay_content.fee_type</code></td><td>是</td><td>String(3)</td><td>固定 CNY</td></tr>
+<tr><td><code>request_content.pay_content.body</code></td><td>是</td><td>String(128)</td><td>商品简单描述</td></tr>
+<tr><td><code>request_content.pay_content.detail</code></td><td>否</td><td>String</td><td>商品详情JSON字符串</td></tr>
+<tr><td><code>request_content.pay_content.attach</code></td><td>否</td><td>String(127)</td><td>附加数据，回调时原样返回</td></tr>
+</tbody>
+</table>
+<p><strong>* 注意</strong>：微信支付与支付宝支付通过 <code>pay_platform</code>/<code>sub_pay_platform</code> 和 <code>author_code</code> 共同识别，一般无需填写扩展字段。推荐将 <code>pay_platform</code> 固定为 1，云支付会自动识别。</p>
+
+<h3>4.2 请求示例（微信付款码）</h3>
+<pre><code>{
+  "authen_info": {
+    "a": {
+      "authen_code": "4AAF7C854738DD61F6CF9FE9BDC3322778AFBFD3AB40178C28A0606558350DBD",
+      "authen_type": 1
+    }
+  },
+  "request_content": {
+    "nonce_str": "nonce_1777604506439",
+    "trade_type": 1,
+    "order_client": {
+      "device_id": "POS001",
+      "machine_no": "M10001",
+      "sdk_version": "1.0",
+      "sn_code": "SN123456",
+      "spbill_create_ip": "192.168.1.100",
+      "staff_id": "staff001",
+      "terminal_type": 2
+    },
+    "pay_mch_key": {
+      "out_mch_id": "1651399467",
+      "pay_platform": 1
+    },
+    "pay_content": {
+      "out_trade_no": "MICRO202605090001",
+      "author_code": "134680423163089456",
+      "total_fee": 100,
+      "fee_type": "CNY",
+      "body": "测试商品",
+      "detail": "",
+      "attach": "门店订单001"
+    }
+  }
+}</code></pre>
+
+<h3>4.3 请求示例（支付宝条码）</h3>
+<pre><code>{
+  "authen_info": {
+    "a": {
+      "authen_code": "计算后的签名",
+      "authen_type": 1
+    }
+  },
+  "request_content": {
+    "nonce_str": "nonce_alipay001",
+    "trade_type": 1,
+    "order_client": {
+      "device_id": "POS002",
+      "machine_no": "M10002",
+      "sdk_version": "1.0",
+      "spbill_create_ip": "192.168.1.101",
+      "terminal_type": 2
+    },
+    "pay_mch_key": {
+      "out_mch_id": "1651399467",
+      "pay_platform": 2
+    },
+    "pay_content": {
+      "out_trade_no": "MICRO202605090002",
+      "author_code": "287649123456789012",
+      "total_fee": 100,
+      "fee_type": "CNY",
+      "body": "支付宝测试商品",
+      "attach": "alipay_order"
+    }
+  }
+}</code></pre>
+
+<h3>4.4 响应参数详细说明</h3>
+<p>刷卡支付是<strong>异步操作</strong>，接口返回 <code>status=0</code> 仅代表受理成功，支付结果需通过查询订单接口或轮询获取。响应中的订单状态字段直接反映支付结果。</p>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>response_content.status</code></td><td>是</td><td>Integer</td><td>0=受理成功，其他值见第8章</td></tr>
+<tr><td><code>response_content.micro_pay.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>商户订单号</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.total_fee</code></td><td>是</td><td>Integer</td><td>订单金额（分）</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.fee_type</code></td><td>是</td><td>String(3)</td><td>货币类型 CNY</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.trade_type</code></td><td>是</td><td>Integer</td><td>交易类型，刷卡支付为1</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.wxpay_order_content_ext.current_trade_state</code></td><td>否*</td><td>Integer</td><td>微信订单状态：见3.4</td></tr>
+<tr><td><code>response_content.micro_pay.order_content.alipay_order_content_ext.current_trade_state</code></td><td>否*</td><td>Integer</td><td>支付宝订单状态：见3.5</td></tr>
+</tbody>
+</table>
+<p><strong>* 说明</strong>：微信支付返回 <code>wxpay_order_content_ext</code>，支付宝支付返回 <code>alipay_order_content_ext</code>。</p>
+
+<h3>4.5 响应示例（微信支付成功）</h3>
+<pre><code>{
+  "authen_info": {
+    "a": {
+      "authen_type": 1,
+      "authen_code": "5EFC15FAB41F09E5E40CE28A7E6A0F8D9D55DFC6F0AA3D3955894FDEDEEAC122"
+    }
+  },
+  "response_content": {
+    "status": 0,
+    "description": "成功",
+    "log_id": 1777392913208,
+    "internal_status": 0,
+    "micro_pay": {
+      "nonce_str": "nonce_1777392913207",
+      "order_content": {
+        "out_trade_no": "MICRO202605090001",
+        "total_fee": 100,
+        "fee_type": "CNY",
+        "trade_type": 1,
+        "wxpay_order_content_ext": {
+          "current_trade_state": 2,
+          "attach": "门店订单001"
+        }
+      },
+      "pay_mch_key": {
+        "out_mch_id": "1651399467",
+        "pay_platform": 1
+      }
+    }
+  }
+}</code></pre>
+
+<h3>4.6 响应示例（支付宝支付成功）</h3>
+<pre><code>{
+  "authen_info": {
+    "a": { "authen_type": 1, "authen_code": "..." }
+  },
+  "response_content": {
+    "status": 0,
+    "description": "成功",
+    "log_id": 1777392913209,
+    "micro_pay": {
+      "order_content": {
+        "out_trade_no": "MICRO202605090002",
+        "total_fee": 100,
+        "trade_type": 1,
+        "alipay_order_content_ext": {
+          "current_trade_state": 2
+        }
+      }
+    }
+  }
+}</code></pre>
+
+<h3>4.7 支付结果获取说明</h3>
+<p><strong>轮询建议</strong>：每3秒调用一次订单查询接口，持续2分钟。若仍无最终结果，引导商户通过云支付后台确认。</p>
+
+<hr>
+
+<h2>5. 订单查询接口（刷卡支付后查询）</h2>
+<p><strong>接口地址</strong>：<code>POST /cpay/cpay/query_order</code></p>
+
+<h3>5.1 请求参数详细说明</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>request_content.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串</td></tr>
+<tr><td><code>request_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>商户订单号</td></tr>
+<tr><td><code>request_content.pay_mch_key.out_mch_id</code></td><td>是</td><td>String(32)</td><td>商户号</td></tr>
+<tr><td><code>request_content.pay_mch_key.out_shop_id</code></td><td>是</td><td>String(32)</td><td>门店号</td></tr>
+<tr><td><code>request_content.pay_mch_key.pay_platform</code></td><td>是</td><td>Integer</td><td>1=微信，2=支付宝</td></tr>
+</tbody>
+</table>
+
+<h3>5.2 请求示例</h3>
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_code": "3AA236C52CF4B19C2CAAEC9399E5C026FBB783AF04FC6E62058C2F479BF9AEFC",
+            "authen_type": 1
+        }
+    },
+    "request_content": {
+        "nonce_str": "nonce_1778227961024",
+        "order_client": {
+            "device_id": "0",
+            "machine_no": "0",
+            "sdk_version": "1.0",
+            "sn_code": "",
+            "spbill_create_ip": "127.0.0.1",
+            "staff_id": "0",
+            "terminal_type": 3
+        },
+        "out_trade_no": "ALI1778227916163",
+        "pay_mch_key": {
+            "out_mch_id": "2088031561200684",
+            "pay_platform": 2
+        },
+        "trade_type": 1
+    }
+}</code></pre>
+
+<h3>5.3 响应示例</h3>
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_type": 1,
+            "authen_code": "9BAA48FC2B381E716519A24E8766A5C8B221EF9E0EFFBA8E50E55B6C7A9755BB"
+        }
+    },
+    "response_content": {
+        "status": 0,
+        "description": "成功",
+        "log_id": 1777479649702,
+        "internal_status": 0,
+        "query_order": {
+            "nonce_str": "nonce_1777479649688",
+            "order_client": {
+                "device_id": "0",
+                "machine_no": "0",
+                "sdk_version": "1.0",
+                "sn_code": "",
+                "spbill_create_ip": "127.0.0.1",
+                "staff_id": "0",
+                "terminal_type": 3
+            },
+            "order_content": {
+                "body": "body",
+                "cash_fee": 1,
+                "cash_fee_type": "CNY",
+                "detail": "detail",
+                "discount_fee": 0,
+                "fee_type": "CNY",
+                "is_transforming": false,
+                "out_trade_no": "ORD1777476978182",
+                "settlement_total_fee": 1,
+                "time_expire": 1777563378,
+                "total_fee": 1,
+                "trade_state": 2,
+                "trade_type": 9,
+                "transaction_id": "4200003057202604299177627908"
+            },
+            "pay_mch_key": {
+                "out_mch_id": "1651399467",
+                "pay_platform": 1,
+                "wxpay_pay_mch_key_ext": {
+                    "app_id": "",
+                    "open_id": "opCYwuFs81WVHQBjvzPYHSGokNPQ",
+                    "sub_app_id": "",
+                    "sub_open_id": "ovH2I5EzjrxhXjLIdO_DyYt4rq98"
+                }
+            }
+        }
+    }
+}</code></pre>
+
+<hr>
+
+<h2>6. 申请退款接口（刷卡支付订单退款）</h2>
+<p><strong>接口地址</strong>：<code>POST /cpay/cpay/refund</code></p>
+
+<h3>6.1 请求参数详细说明</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>request_content.nonce_str</code></td><td>是</td><td>String(32)</td><td>随机字符串</td></tr>
+<tr><td><code>request_content.refund_content.out_trade_no</code></td><td>是</td><td>String(32)</td><td>原支付订单号</td></tr>
+<tr><td><code>request_content.refund_content.out_refund_no</code></td><td>是</td><td>String(32)</td><td>商户退款单号（需以订单前缀开头）</td></tr>
+<tr><td><code>request_content.refund_content.total_fee</code></td><td>是</td><td>Integer</td><td>原订单总金额（分）</td></tr>
+<tr><td><code>request_content.refund_content.refund_fee</code></td><td>是</td><td>Integer</td><td>退款金额（分）</td></tr>
+<tr><td><code>request_content.refund_content.refund_reason</code></td><td>否</td><td>String(64)</td><td>退款原因</td></tr>
+<tr><td><code>request_content.pay_mch_key</code> 下字段与支付接口一致</td><td>是</td><td>-</td><td>商户配置信息</td></tr>
+</tbody>
+</table>
+
+<h3>6.2 请求示例</h3>
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_code": "2B08DC327971F310F8BC125D39EAFDD9A275F65D73884DF07AD19D1D3297D417",
+            "authen_type": 1
+        }
+    },
+    "request_content": {
+        "nonce_str": "nonce_1778228115498",
+        "order_client": {
+            "device_id": "",
+            "machine_no": "",
+            "sdk_version": "",
+            "sn_code": "",
+            "spbill_create_ip": "127.0.0.1",
+            "staff_id": ""
+        },
+        "pay_mch_key": {
+            "out_mch_id": "2088031561200684",
+            "pay_platform": 2
+        },
+        "refund_content": {
+            "out_refund_no": "REF1778228115498",
+            "out_trade_no": "ALI1778227916163",
+            "refund_fee": 1,
+            "refund_fee_type": "CNY",
+            "refund_reason": "退款测试",
+            "total_fee": 1
+        }
+    }
+}</code></pre>
+
+<h3>6.3 响应参数说明（关键字段）</h3>
+<table>
+<thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>response_content.refund.refund_order_content.wxpay_refund_order_content_ext.state</code></td><td>Integer</td><td>微信退款状态：1=初始，2=成功，3=失败，4=处理中</td></tr>
+<tr><td><code>response_content.refund.refund_order_content.alipay_refund_order_content_ext.refund_status</code></td><td>Integer</td><td>支付宝退款状态：1=初始，2=成功，3=失败，4=处理中</td></tr>
+</tbody>
+</table>
+
+<h3>6.4 响应示例</h3>
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_type": 1,
+            "authen_code": "E473818B0DBB8679D9CAE94DE1F488616958263ABED5913FC3C35C029E3B1438"
+        }
+    },
+    "response_content": {
+        "status": 0,
+        "description": "成功",
+        "log_id": 1777514635511,
+        "internal_status": 0,
+        "refund": {
+            "nonce_str": "nonce_2026043010035547374440194",
+            "pay_mch_key": {
+                "out_mch_id": "1651399467",
+                "pay_platform": 1,
+                "wxpay_pay_mch_key_ext": {
+                    "app_id": "",
+                    "sub_app_id": ""
+                }
+            },
+            "refund_order_content": {
+                "nonce_str": "nonce_1777514535518",
+                "out_refund_no": "REF1777514535517",
+                "out_trade_no": "ORD1777476978182",
+                "refund_fee": 1,
+                "refund_fee_type": "CNY",
+                "refund_id": "50302807102026043001517229385",
+                "settlement_refund_fee": 1,
+                "total_fee": 1,
+                "trade_type": 9,
+                "wxpay_refund_order_content_ext": {
+                    "cash_refund_fee": 1,
+                    "coupon_refund_count": 0,
+                    "coupon_refund_fee": 0,
+                    "state": 4
+                }
+            }
+        }
+    }
+}</code></pre>
+
+<hr>
+
+<h2>7. 退款查询接口</h2>
+<p><strong>接口地址</strong>：<code>POST /cpay/cpay/query_refund_order</code></p>
+
+<h3>7.1 请求参数</h3>
+<table>
+<thead><tr><th>字段</th><th>必选</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>request_content.out_trade_no</code></td><td>是</td><td>原订单号</td></tr>
+<tr><td><code>request_content.out_refund_no</code></td><td>是</td><td>退款单号</td></tr>
+<tr><td><code>request_content.pay_mch_key</code> 下字段</td><td>是</td><td>同退款接口</td></tr>
+</tbody>
+</table>
+
+<pre><code>{
+    "authen_info": {
+        "a": {
+            "authen_code": "9A9B118BD544F6AA362BBF581BDC1425FC59D304E9A23780C99C25A2A30EE4D0",
+            "authen_type": 1
+        }
+    },
+    "request_content": {
+        "nonce_str": "nonce_1778228228277",
+        "order_client": {
+            "device_id": "",
+            "machine_no": "",
+            "sdk_version": "",
+            "sn_code": "",
+            "spbill_create_ip": "127.0.0.1",
+            "staff_id": ""
+        },
+        "out_refund_no": "REF1778228115498",
+        "out_trade_no": "ALI1778227916163",
+        "pay_mch_key": {
+            "out_mch_id": "2088031561200684",
+            "pay_platform": 2,
+            "sub_pay_platform": 200
+        }
+    }
+}</code></pre>
+
+<h3>7.2 响应示例</h3>
+<pre><code>{
+    "code": 0,
+    "msg": "",
+    "data": {
+        "authen_info": {
+            "a": {
+                "authen_type": 1,
+                "authen_code": "2930E2C2A019B757F05BC6AD661BA721BCEE32A1C15EA14007B8A744907953FA"
+            }
+        },
+        "response_content": {
+            "status": 0,
+            "description": "成功",
+            "log_id": 1778225745476,
+            "internal_status": 0,
+            "query_refund_order": {
+                "nonce_str": "nonce_2026050815354546146154661",
+                "order_client": {
+                    "device_id": "",
+                    "machine_no": "",
+                    "sdk_version": "",
+                    "sn_code": "",
+                    "spbill_create_ip": "127.0.0.1",
+                    "staff_id": ""
+                },
+                "pay_mch_key": {
+                    "alipay_pay_mch_key_ext": {
+                        "app_id": "2018032302435199",
+                        "user_id": "2088312739363715"
+                    },
+                    "out_mch_id": "2088031561200684",
+                    "pay_platform": 2
+                },
+                "refund_order_content": {
+                    "alipay_refund_ext": {
+                        "buyer_user_id": "2088312739363715",
+                        "gmt_refund": "2026-05-08 15:30:23",
+                        "refund_status": 2
+                    },
+                    "nonce_str": "nonce_1778225708497",
+                    "out_refund_no": "REF1778225406762",
+                    "out_trade_no": "ALI1778225135355",
+                    "refund_fee": 1,
+                    "refund_fee_type": "CNY",
+                    "settlement_refund_fee": 1,
+                    "total_fee": 1,
+                    "trade_type": 1
+                }
+            }
+        }
+    }
+}</code></pre>
+
+<hr>
+
+<h2>8. 公共状态码（<code>status</code>）与处理建议</h2>
+<table>
+<thead><tr><th>状态码</th><th>说明</th><th>处理建议</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>成功</td><td>正常处理，订单状态需看 <code>current_trade_state</code></td></tr>
+<tr><td>3</td><td>未知异常</td><td>稍后重试</td></tr>
+<tr><td>101</td><td>签名认证错误</td><td>检查密钥、JSON紧凑格式、签名节点</td></tr>
+<tr><td>102</td><td>单号重复</td><td>更换订单号/退款单号重试</td></tr>
+<tr><td>103</td><td>系统繁忙</td><td>间隔3秒后重试或主动查询</td></tr>
+<tr><td>104</td><td>业务逻辑失败</td><td>根据 <code>description</code> 定位（如余额不足、无效付款码）</td></tr>
+</tbody>
+</table>
+
+<hr>
+<p><strong>文档结束</strong> — 刷卡支付接口文档已包含微信付款码和支付宝条码支付的完整说明。如有疑问，请联系平台技术支持。</p>
+</body>
+</html>
