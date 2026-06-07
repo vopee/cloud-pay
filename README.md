@@ -50,6 +50,4 @@
 
 #### 联系我们
 
-![联系我们](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/1e43c0d1-2669-4510-a07a-c9b3cfa0afe3.jpg =200x)
-[联系我们](https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/1e43c0d1-2669-4510-a07a-c9b3cfa0afe3.jpg =300x200)
-
+<img src="https://jbt-demo.oss-cn-heyuan.aliyuncs.com/20260607/1e43c0d1-2669-4510-a07a-c9b3cfa0afe3.jpg" width="200" />
